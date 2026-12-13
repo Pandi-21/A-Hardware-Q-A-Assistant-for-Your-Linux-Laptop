@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hardware Q&A Assistant</title>
+  <style>
+    :root {
+      --bg-main: #212121;
+      --bg-sidebar: #171717;
+      --bg-composer: #2f2f2f;
+      --bg-hover: #2a2a2a;
+      --bg-card: #282828;
+      --border: #383838;
+      --text: #ececec;
+      --muted: #9b9b9b;
+      --accent: #10a37f;
+      --tool-bg: #1b2838;
+      --tool-border: #2c4a6e;
+      --tool-text: #7cc4fa;
+      --danger: #f87171;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg-main);
+      color: var(--text);
+    }
+
+    .layout {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 260px;
+      background: var(--bg-sidebar);
+      border-right: 1px solid #262626;
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      flex-shrink: 0;
+      transition: margin-left 0.2s ease;
+    }
+
+    .sidebar.collapsed {
+      margin-left: -260px;
+    }
+
+    .new-chat-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 12px;
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .new-chat-btn:hover {
+      background: var(--bg-hover);
+    }
+
+    .sidebar-section-title {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      padding: 18px 10px 8px;
+    }
+
+    .quick-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .quick-item {
+      text-align: left;
+      background: transparent;
+      border: none;
+      color: #d4d4d4;
+      padding: 9px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: background 0.15s;
+    }
+
+    .quick-item:hover {
+      background: var(--bg-hover);
+      color: #ffffff;
+    }
+
+    /* Main Area */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      background: var(--bg-main);
+    }
+
+    .topbar {
+      height: 54px;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #2b2b2b;
+      flex-shrink: 0;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .icon-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 6px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+    }
+
+    .icon-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text);
+    }
+
+    .model-label {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Chat Stream */
+    .chat-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chat-container {
+      width: 100%;
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      flex: 1;
+    }
+
+    /* Welcome screen */
+    .welcome {
+      margin: auto;
+      text-align: center;
+      max-width: 640px;
+      padding: 20px 0;
+    }
+
+    .welcome h1 {
+      font-size: 28px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #ffffff;
+    }
+
+    .welcome p {
+      font-size: 14px;
+      color: var(--muted);
+      margin-bottom: 28px;
+    }
+
+    .welcome-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      text-align: left;
+    }
+
+    .welcome-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .welcome-card:hover {
+      background: #303030;
+      border-color: #505050;
+    }
+
+    .welcome-card-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .welcome-card-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Messages */
+    .message-row {
+      display: flex;
+      width: 100%;
+    }
+
+    .message-row.user {
+      justify-content: flex-end;
+    }
+
+    .user-bubble {
+      background: var(--bg-composer);
+      color: var(--text);
+      padding: 12px 18px;
+      border-radius: 20px;
+      max-width: 75%;
+      font-size: 15px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .assistant-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      width: 100%;
+    }
+
+    .avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .assistant-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Tool Badges + Raw Output Drawer */
+    .tools-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .tools-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tool-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      background: var(--tool-bg);
+      color: var(--tool-text);
+      border: 1px solid var(--tool-border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s;
+    }
+
+    .tool-pill:hover {
+      background: #23364d;
+    }
+
+    .raw-output {
+      display: none;
+      background: #141414;
+      border: 1px solid #323232;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: #cfcfcf;
+      white-space: pre-wrap;
+      overflow-x: auto;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .raw-output.open {
+      display: block;
+    }
+
+    /* Rendered Markdown */
+    .markdown {
+      font-size: 15px;
+      line-height: 1.65;
+      color: var(--text);
+    }
+
+    .markdown p { margin-bottom: 10px; }
+    .markdown p:last-child { margin-bottom: 0; }
+    .markdown ul, .markdown ol { margin: 8px 0 12px 22px; }
+    .markdown li { margin-bottom: 4px; }
+    .markdown h1, .markdown h2, .markdown h3 {
+      margin: 14px 0 8px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+    .markdown h3 { font-size: 16px; }
+    .markdown strong { color: #ffffff; font-weight: 600; }
+    .markdown code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: #2f2f2f;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 13px;
+    }
+    .markdown pre {
+      background: #141414;
+      border: 1px solid #303030;
+      border-radius: 10px;
+      padding: 12px 14px;
+      overflow-x: auto;
+      margin: 10px 0;
+    }
+    .markdown pre code {
+      background: transparent;
+      padding: 0;
+    }
+
+    .msg-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .action-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 12px;
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 6px;
+    }
+
+    .action-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text);
+    }
+
+    .error-text {
+      color: #fca5a5;
+      background: rgba(248, 113, 113, 0.1);
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+    }
+
+    /* Typing dots */
+    .typing-dots {
+      display: inline-flex;
+      gap: 5px;
+      padding: 10px 4px;
+    }
+    .typing-dots span {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+      animation: bounce 1.2s infinite ease-in-out;
+    }
+    .typing-dots span:nth-child(2) { animation-delay: 0.15s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes bounce {
+      0%, 80%, 100% { transform: scale(0.7); opacity: 0.5; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+
+    /* Composer */
+    .composer-wrap {
+      padding: 10px 16px 20px;
+      background: var(--bg-main);
+    }
+
+    .composer {
+      max-width: 780px;
+      margin: 0 auto;
+      background: var(--bg-composer);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 10px 12px 10px 18px;
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+    }
+
+    .composer:focus-within {
+      border-color: #565656;
+    }
+
+    .composer textarea {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 15px;
+      line-height: 1.45;
+      resize: none;
+      max-height: 160px;
+      padding: 4px 0;
+    }
+
+    .composer textarea::placeholder {
+      color: var(--muted);
+    }
+
+    .send-circle {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: none;
+      background: #ffffff;
+      color: #000000;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: opacity 0.15s;
+    }
+
+    .send-circle:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .disclaimer {
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    @media (max-width: 768px) {
+      .sidebar { position: fixed; z-index: 20; height: 100vh; }
+      .welcome-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <button class="new-chat-btn" id="newChatBtn">
+        <span>+</span>
+        <span>New chat</span>
+      </button>
+
+      <div class="sidebar-section-title">Hardware Checks</div>
+      <div class="quick-list">
+        <button class="quick-item" data-q="Can I upgrade my laptop's RAM?">RAM Upgradeability</button>
+        <button class="quick-item" data-q="How much total and free RAM do I have?">Memory Usage</button>
+        <button class="quick-item" data-q="Do I have an NVMe SSD and how much space is free?">SSD &amp; Storage</button>
+        <button class="quick-item" data-q="What CPU, cores, and clock speed do I have?">CPU Specifications</button>
+        <button class="quick-item" data-q="What GPU and driver is my laptop using?">GPU &amp; Graphics</button>
+        <button class="quick-item" data-q="What is my battery health, model, and charge level?">Battery Status</button>
+      </div>
+    </aside>
+
+    <!-- Main Chat -->
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" id="toggleSidebarBtn" title="Toggle sidebar">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="18" height="18" rx="2"/>
+              <line x1="9" y1="3" x2="9" y2="21"/>
+            </svg>
+          </button>
+          <div class="model-label">
+            Hardware Q&amp;A Assistant
+          </div>
+        </div>
+      </header>
+
+      <div class="chat-scroll" id="chatScroll">
+        <div class="chat-container" id="chatContainer">
+          <div class="welcome" id="welcomeScreen">
+            <h1>What hardware can I inspect for you?</h1>
+            <p>Ask about your laptop's RAM slots, NVMe SSD, CPU, GPU, or battery. Every answer is grounded in live read-only system tools.</p>
+            <div class="welcome-grid">
+              <div class="welcome-card" data-q="Can I upgrade my laptop's RAM?">
+                <div class="welcome-card-title">Check RAM Upgradeability</div>
+                <div class="welcome-card-sub">Inspect installed modules, free slots, and max capacity</div>
+              </div>
+              <div class="welcome-card" data-q="Do I have an NVMe SSD and how much space is free?">
+                <div class="welcome-card-title">Inspect SSD &amp; Partitions</div>
+                <div class="welcome-card-sub">Check drive model, interface, and available disk space</div>
+              </div>
+              <div class="welcome-card" data-q="What CPU, cores, and clock speed do I have?">
+                <div class="welcome-card-title">CPU Architecture &amp; Cores</div>
+                <div class="welcome-card-sub">View processor model, physical cores, and threads</div>
+              </div>
+              <div class="welcome-card" data-q="What is my battery health, model, and charge level?">
+                <div class="welcome-card-title">Battery Health &amp; Charge</div>
+                <div class="welcome-card-sub">Check battery model, status, and remaining runtime</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="composer-wrap">
+        <form class="composer" id="chatForm">
+          <textarea
+            id="questionInput"
+            rows="1"
+            placeholder="Message Hardware Q&amp;A Assistant..."
+          ></textarea>
+          <button type="submit" class="send-circle" id="sendBtn" title="Send" disabled>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="19" x2="12" y2="5"/>
+              <polyline points="5 12 12 5 19 12"/>
+            </svg>
+          </button>
+        </form>
+        <div class="disclaimer">Read-only allow-listed commands only. Click any tool badge to verify raw output.</div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const sidebar = document.getElementById("sidebar");
+    const toggleSidebarBtn = document.getElementById("toggleSidebarBtn");
+    const newChatBtn = document.getElementById("newChatBtn");
+    const chatScroll = document.getElementById("chatScroll");
+    const chatContainer = document.getElementById("chatContainer");
+    const welcomeScreen = document.getElementById("welcomeScreen");
+    const chatForm = document.getElementById("chatForm");
+    const questionInput = document.getElementById("questionInput");
+    const sendBtn = document.getElementById("sendBtn");
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function renderMarkdown(md) {
+      let text = escapeHtml(md || "");
+
+      // Fenced code blocks
+      text = text.replace(/```([\s\S]*?)```/g, (_, code) => `<pre><code>${code.trim()}</code></pre>`);
+
+      const lines = text.split("\n");
+      let html = "";
+      let inList = false;
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        const bulletMatch = line.match(/^[-*]\s+(.*)$/);
+        if (bulletMatch) {
+          if (!inList) { html += "<ul>"; inList = true; }
+          html += `<li>${formatInline(bulletMatch[1])}</li>`;
+          continue;
+        }
+        if (inList) { html += "</ul>"; inList = false; }
+
+        if (!line) continue;
+        if (line.startsWith("### ")) {
+          html += `<h3>${formatInline(line.slice(4))}</h3>`;
+        } else if (line.startsWith("## ")) {
+          html += `<h2>${formatInline(line.slice(3))}</h2>`;
+        } else {
+          html += `<p>${formatInline(line)}</p>`;
+        }
+      }
+      if (inList) html += "</ul>";
+      return html;
+    }
+
+    function formatInline(str) {
+      return str
+        .replace(/`([^`]+)`/g, "<code>$1</code>")
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+        .replace(/\*([^*]+)\*/g, "<em>$1</em>");
+    }
+
+    function hideWelcome() {
+      if (welcomeScreen && welcomeScreen.parentElement) {
+        welcomeScreen.remove();
+      }
+    }
+
+    function scrollToBottom() {
+      chatScroll.scrollTop = chatScroll.scrollHeight;
+    }
+
+    function appendUserMessage(text) {
+      hideWelcome();
+      const row = document.createElement("div");
+      row.className = "message-row user";
+      const bubble = document.createElement("div");
+      bubble.className = "user-bubble";
+      bubble.textContent = text;
+      row.appendChild(bubble);
+      chatContainer.appendChild(row);
+      scrollToBottom();
+    }
+
+    function appendAssistantMessage(text, tools = [], isError = false) {
+      const row = document.createElement("div");
+      row.className = "assistant-row";
+
+      const avatar = document.createElement("div");
+      avatar.className = "avatar";
+      avatar.textContent = "HW";
+
+      const body = document.createElement("div");
+      body.className = "assistant-body";
+
+      if (tools.length > 0) {
+        const toolsWrap = document.createElement("div");
+        toolsWrap.className = "tools-wrap";
+        const toolsBar = document.createElement("div");
+        toolsBar.className = "tools-bar";
+
+        const rawBox = document.createElement("pre");
+        rawBox.className = "raw-output";
+
+        tools.forEach((item) => {
+          const cmd = typeof item === "string" ? item : item.command;
+          const out = typeof item === "string" ? "" : (item.output || "");
+          const pill = document.createElement("button");
+          pill.type = "button";
+          pill.className = "tool-pill";
+          pill.textContent = `⚙ ${cmd}`;
+          pill.title = "Click to inspect raw tool output";
+          pill.addEventListener("click", () => {
+            if (rawBox.classList.contains("open") && rawBox.dataset.cmd === cmd) {
+              rawBox.classList.remove("open");
+            } else {
+              rawBox.dataset.cmd = cmd;
+              rawBox.textContent = `$ ${cmd}\n\n${out || "(no raw output captured)"}`;
+              rawBox.classList.add("open");
+            }
+          });
+          toolsBar.appendChild(pill);
+        });
+
+        toolsWrap.appendChild(toolsBar);
+        toolsWrap.appendChild(rawBox);
+        body.appendChild(toolsWrap);
+      }
+
+      if (isError) {
+        const err = document.createElement("div");
+        err.className = "error-text";
+        err.textContent = text;
+        body.appendChild(err);
+      } else {
+        const content = document.createElement("div");
+        content.className = "markdown";
+        content.innerHTML = renderMarkdown(text);
+        body.appendChild(content);
+
+        const actions = document.createElement("div");
+        actions.className = "msg-actions";
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "action-btn";
+        copyBtn.textContent = "Copy";
+        copyBtn.addEventListener("click", async () => {
+          await navigator.clipboard.writeText(text);
+          copyBtn.textContent = "Copied!";
+          setTimeout(() => { copyBtn.textContent = "Copy"; }, 1500);
+        });
+        actions.appendChild(copyBtn);
+        body.appendChild(actions);
+      }
+
+      row.appendChild(avatar);
+      row.appendChild(body);
+      chatContainer.appendChild(row);
+      scrollToBottom();
+    }
+
+    function appendTyping() {
+      const row = document.createElement("div");
+      row.className = "assistant-row";
+      row.innerHTML = `
+        <div class="avatar">HW</div>
+        <div class="assistant-body">
+          <div class="typing-dots"><span></span><span></span><span></span></div>
+        </div>
+      `;
+      chatContainer.appendChild(row);
+      scrollToBottom();
+      return row;
+    }
+
+    async function sendQuestion(question) {
+      const trimmed = question.trim();
+      if (!trimmed) return;
+
+      appendUserMessage(trimmed);
+      questionInput.value = "";
+      questionInput.style.height = "auto";
+      sendBtn.disabled = true;
+      questionInput.disabled = true;
+
+      const typingEl = appendTyping();
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: trimmed }),
+        });
+        const data = await res.json();
+        typingEl.remove();
+
+        if (!res.ok) {
+          appendAssistantMessage(data.error || "Request failed.", [], true);
+        } else {
+          appendAssistantMessage(data.answer, data.tools_called || []);
+        }
+      } catch (err) {
+        typingEl.remove();
+        appendAssistantMessage(`Network error: ${err.message}`, [], true);
+      } finally {
+        questionInput.disabled = false;
+        sendBtn.disabled = !questionInput.value.trim();
+        questionInput.focus();
+      }
+    }
+
+    questionInput.addEventListener("input", () => {
+      questionInput.style.height = "auto";
+      questionInput.style.height = Math.min(questionInput.scrollHeight, 160) + "px";
+      sendBtn.disabled = !questionInput.value.trim();
+    });
+
+    questionInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        if (questionInput.value.trim()) {
+          sendQuestion(questionInput.value);
+        }
+      }
+    });
+
+    chatForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      sendQuestion(questionInput.value);
+    });
+
+    document.querySelectorAll("[data-q]").forEach((el) => {
+      el.addEventListener("click", () => sendQuestion(el.dataset.q));
+    });
+
+    toggleSidebarBtn.addEventListener("click", () => {
+      sidebar.classList.toggle("collapsed");
+    });
+
+    newChatBtn.addEventListener("click", async () => {
+      await fetch("/api/reset", { method: "POST" });
+      chatContainer.innerHTML = "";
+      chatContainer.appendChild(welcomeScreen);
+    });
+  </script>
+</body>
+</html>
